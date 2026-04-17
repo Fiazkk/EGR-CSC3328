@@ -1,0 +1,75 @@
+// Lab7c: This lab demonstrates FSM on the cloud
+
+#include <Particle.h>
+
+// Pins
+int pb1 = D2;   // sends 1
+int pb2 = D3;   // sends 0
+int ledPin = D7;
+
+// Button state tracking (edge detection)
+int lastPB1 = LOW;
+int lastPB2 = LOW;
+
+// LED timing
+unsigned long ledOnTime = 0;
+bool ledState = false;
+
+// � Cloud function to control LED
+int trigger(String arg) {
+    if (arg == "ON") {
+        digitalWrite(ledPin, HIGH);
+        ledState = true;
+        ledOnTime = millis();   // start timer
+        Serial.println("LED turned ON from cloud");
+    }
+    return 1;
+}
+
+void setup() {
+    Serial.begin(9600);
+
+    pinMode(pb1, INPUT_PULLDOWN);
+    pinMode(pb2, INPUT_PULLDOWN);
+    pinMode(ledPin, OUTPUT);
+
+    // Register cloud function
+    Particle.function("trigger", trigger);
+}
+
+void loop() {
+
+    int input = -1;
+
+    // Read current button states
+    int currentPB1 = digitalRead(pb1);
+    int currentPB2 = digitalRead(pb2);
+
+    // Detect button press (rising edge)
+    if (currentPB1 == HIGH && lastPB1 == LOW) {
+        input = 1;
+        Serial.println("PB1 -> 1");
+
+        Particle.publish("seqData", "1", PRIVATE);
+    }
+
+    if (currentPB2 == HIGH && lastPB2 == LOW) {
+        input = 0;
+        Serial.println("PB2 -> 0");
+
+        Particle.publish("seqData", "0", PRIVATE);
+    }
+
+    // Save states
+    lastPB1 = currentPB1;
+    lastPB2 = currentPB2;
+
+    // ⏱ Turn OFF LED after 3 seconds
+    if (ledState && (millis() - ledOnTime >= 3000)) {
+        digitalWrite(ledPin, LOW);
+        ledState = false;
+        Serial.println("LED OFF after timeout");
+    }
+
+    delay(20); // small stability delay
+}
