@@ -1,0 +1,57 @@
+export default defineComponent({
+  async run({ steps, $ }) {
+
+    // Persistent buffer (works in your environment)
+    if (!globalThis.buffer) {
+      globalThis.buffer = "";
+    }
+
+    let buffer = globalThis.buffer;
+
+    // Get input from Photon event
+    const input = steps.trigger.event.body.data;
+
+    if (!input) {
+      console.log("No input received");
+      return;
+    }
+
+    // Append input
+    buffer += input;
+
+    console.log("Buffer:", buffer);
+
+    // Limit buffer size
+    if (buffer.length > 10) {
+      buffer = buffer.slice(-10);
+    }
+
+    // Detect sequence
+    if (buffer.includes("1010")) {
+      console.log("DETECTED 1010");
+
+      try {
+        const res = await fetch("https://api.particle.io/v1/devices/2d001d000947373034353237/trigger", {
+          method: "POST",
+          headers: {
+            "Authorization": "Bearer 65021cc79a3841817a5ab4285f76ab091f244d18",
+            "Content-Type": "application/x-www-form-urlencoded"
+          },
+          body: "arg=ON"
+        });
+
+        const text = await res.text();
+        console.log("API Response:", text);
+
+      } catch (err) {
+        console.log("API Error:", err);
+      }
+
+      // Reset buffer after detection
+      buffer = "";
+    }
+
+    // 💾 Save buffer
+    globalThis.buffer = buffer;
+  }
+});
