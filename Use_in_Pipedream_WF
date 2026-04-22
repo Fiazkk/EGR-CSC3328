@@ -31,10 +31,10 @@ export default defineComponent({
       console.log("DETECTED 1010");
 
       try {
-        const res = await fetch("https://api.particle.io/v1/devices/2d001d000947373034353237/trigger", {
+        const res = await fetch("https://api.particle.io/v1/devices/Device_ID/trigger", {
           method: "POST",
           headers: {
-            "Authorization": "Bearer 65021cc79a3841817a5ab4285f76ab091f244d18",
+            "Authorization": "Bearer YOUR_ACCESS_TOKEN",
             "Content-Type": "application/x-www-form-urlencoded"
           },
           body: "arg=ON"
