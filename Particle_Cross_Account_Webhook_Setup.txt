@@ -1,0 +1,232 @@
+PARTICLE PHOTON CROSS-ACCOUNT COMMUNICATION Publisher Photon -> Multiple
+Subscriber Photons ================================================
+
+PURPOSE
+
+One Publisher Photon belongs to Particle Account A. Each Subscriber
+Photon belongs to a DIFFERENT Particle account. The Publisher publishes
+one event, and Account A has one webhook per subscriber account. Each
+webhook forwards the event to the Particle Cloud API using that
+subscriber account’s access token.
+
+ARCHITECTURE
+
+Publisher Photon (Account A) | | Particle.publish(“exp/led”, “on” or
+“off”, PRIVATE) | v Particle Cloud - Account A | +–> Webhook 1 – Account
+B token –> Subscriber 1 (Account B) | +–> Webhook 2 – Account C token –>
+Subscriber 2 (Account C) | +–> Webhook 3 – Account D token –> Subscriber
+3 (Account D) | +–> Webhook 4 – Account E token –> Subscriber 4 (Account
+E)
+
+IMPORTANT
+
+A standard Particle webhook has one Authorization header. Do not try to
+put multiple Bearer tokens in one webhook. Create one webhook in Account
+A for each destination Particle account.
+
+Each webhook listens for the same event name: exp/led. Each webhook
+sends the event to the Particle Cloud API for its destination account.
+
+STEP 1 - PREPARE THE ACCOUNTS
+
+1.  Account A contains the Publisher Photon.
+2.  Each Subscriber Photon is registered to its own separate Particle
+    account.
+3.  Make sure all Photons are online and connected to the Particle
+    Cloud.
+4.  Give each device/account a clear label so you can identify it.
+
+Example: Account A = Publisher Account B = Subscriber 1 Account C =
+Subscriber 2 Account D = Subscriber 3 Account E = Subscriber 4
+
+STEP 2 - GET EACH SUBSCRIBER ACCOUNT’S ACCESS TOKEN
+
+For EACH subscriber account:
+
+1.  Sign in to https://console.particle.io/ using that subscriber’s
+    account.
+2.  Open the account settings and locate the access-token section.
+3.  Create or obtain an access token.
+4.  Copy the token and store it securely.
+5.  Repeat for every subscriber account.
+
+Keep a private mapping such as: Subscriber 1 -> Account B -> TOKEN_B
+Subscriber 2 -> Account C -> TOKEN_C Subscriber 3 -> Account D ->
+TOKEN_D Subscriber 4 -> Account E -> TOKEN_E
+
+Never publish these tokens in firmware, source-code repositories, or
+classroom handouts. Anyone who obtains a token may be able to act with
+the permissions associated with it. Use the narrowest suitable
+permissions available and rotate/revoke tokens if exposed.
+
+STEP 3 - CREATE THE FIRST WEBHOOK IN ACCOUNT A
+
+1.  Sign in to Particle Console using Account A.
+2.  Open Integrations.
+3.  Select Add New Integration.
+4.  Select Webhook.
+5.  Configure the webhook as follows.
+
+Webhook name: Relay_Subscriber_1 Event name: exp/led Request type: POST
+Request URL: https://api.particle.io/v1/devices/events
+
+6.  Configure the HTTP headers:
+
+Authorization: Bearer TOKEN_B Content-Type: application/json
+
+Replace TOKEN_B with the real access token from Account B. Do not
+include quotation marks around the token. Keep the word “Bearer”,
+followed by one space, before the token.
+
+7.  Set the request body/content type to JSON and use this body:
+
+{ “name”: “exp/led”, “data”: “{{{PARTICLE_EVENT_VALUE}}}”, “ttl”: 60 }
+
+The triple-brace Particle template variable passes the original event
+data through to the destination Particle account. Check the webhook’s
+event-data preview/logs to confirm the rendered body is valid JSON.
+
+8.  Save/create the webhook.
+9.  Confirm that the webhook is enabled.
+
+STEP 4 - CREATE ONE WEBHOOK FOR EVERY OTHER SUBSCRIBER ACCOUNT
+
+Repeat Step 3 in Account A for every other subscriber.
+
+Only change the webhook name and Authorization token.
+
+Example:
+
+Webhook name: Relay_Subscriber_1 Authorization: Bearer TOKEN_B
+
+Webhook name: Relay_Subscriber_2 Authorization: Bearer TOKEN_C
+
+Webhook name: Relay_Subscriber_3 Authorization: Bearer TOKEN_D
+
+Webhook name: Relay_Subscriber_4 Authorization: Bearer TOKEN_E
+
+Keep these settings the same for every webhook:
+
+Event name: exp/led Request type: POST Request URL:
+https://api.particle.io/v1/devices/events Content-Type: application/json
+
+Request body: { “name”: “exp/led”, “data”: “{{{PARTICLE_EVENT_VALUE}}}”,
+“ttl”: 60 }
+
+All the webhooks are created under Account A. Each one uses the token of
+its own destination subscriber account.
+
+STEP 5 - PUBLISHER PHOTON FIRMWARE
+
+The Publisher Photon remains in Account A.
+
+In the publisher code, publish the event privately:
+
+bool ok = Particle.publish(“exp/led”, state, PRIVATE);
+
+The event name must match the webhook event name exactly: exp/led
+
+The event data should be: on or off
+
+The existing button/automatic-toggle logic can remain unchanged.
+
+STEP 6 - SUBSCRIBER PHOTON FIRMWARE
+
+Upload the same subscriber firmware to each Subscriber Photon.
+
+Subscribe to the exact event name:
+
+Particle.subscribe(“exp/led”, eventHandler);
+
+Use the default subscription scope. Do not restrict the subscription to
+MY_DEVICES, because the event is republished through the Particle Cloud
+API under each subscriber’s account.
+
+The event handler should compare the data with “on” and “off” and set
+the LED pins accordingly. The subscriber firmware does not need to know
+the Publisher account or any access token.
+
+STEP 7 - TEST THE SYSTEM
+
+Test one subscriber account first, before creating/testing all the
+others.
+
+1.  Open the Publisher Photon serial monitor in Account A.
+2.  Confirm that it publishes exp/led with data “on” and “off”.
+3.  Open the webhook logs in Account A.
+4.  Check that the webhook sends the HTTP request successfully.
+5.  Sign in to the destination subscriber account.
+6.  Open the Subscriber Photon serial monitor.
+7.  Confirm that it receives exp/led and that its LED changes state.
+8.  Repeat for each subscriber account.
+
+Expected subscriber serial output:
+
+exp/led = on LED turned ON
+
+exp/led = off LED turned OFF
+
+Once one subscriber works, test the remaining webhook/account pairs.
+
+TROUBLESHOOTING
+
+HTTP 401: The destination account’s token is missing, invalid, expired,
+or copied incorrectly. Check the Authorization header.
+
+HTTP 403: The token may not have permission to publish events. Check its
+permissions.
+
+HTTP 400: Check the request URL, JSON body, and rendered template
+variable. The body must be valid JSON.
+
+Webhook does not trigger: Check that the webhook is enabled, its event
+name is exactly exp/led, and the Publisher Photon is connected.
+
+Webhook succeeds but subscriber receives nothing: Confirm that the
+webhook is publishing into the correct destination account. Check that
+the subscriber is online and subscribed to exp/led. Check the webhook
+response and the subscriber’s device logs.
+
+Subscriber receives the event but LED does not change: Check the LED pin
+wiring and the event-handler comparisons for “on” and “off”.
+
+IMPORTANT SECURITY AND RELIABILITY NOTES
+
+1.  Keep each subscriber account’s access token private.
+2.  Do not place access tokens in Publisher or Subscriber firmware.
+3.  Do not share a webhook configuration containing a live token.
+4.  If a token is exposed, revoke it and create a replacement.
+5.  A private event in Account A is appropriate when the Publisher event
+    should be handled by integrations in Account A rather than broadcast
+    as a public event.
+6.  Confirm the webhook response status and the actual subscriber event
+    reception. A successful HTTP request alone does not prove that the
+    subscriber firmware received the event.
+7.  For a large number of subscriber accounts, consider a central relay
+    service rather than maintaining many separate webhooks.
+
+CONFIGURATION CHECKLIST
+
+[ ] Publisher Photon is online in Account A. [ ] Subscriber 1 is online
+in Account B. [ ] Subscriber 2 is online in Account C. [ ] Subscriber 3
+is online in Account D. [ ] An access token has been obtained for each
+subscriber account. [ ] Relay_Subscriber_1 is created in Account A with
+Account B’s token. [ ] Relay_Subscriber_2 is created in Account A with
+Account C’s token. [ ] Relay_Subscriber_3 is created in Account A with
+Account D’s token. [ ] Every webhook listens for exp/led. [ ] Every
+webhook posts to https://api.particle.io/v1/devices/events. [ ] Every
+webhook sends the event name and original event data as JSON. [ ]
+Publisher publishes exp/led with PRIVATE. [ ] Every Subscriber
+subscribes to exp/led. [ ] Each subscriber has been tested individually.
+
+OFFICIAL PARTICLE RESOURCES
+
+Particle Console: https://console.particle.io/
+
+Particle Webhooks documentation:
+https://docs.particle.io/integrations/webhooks/
+
+Particle Cloud API documentation:
+https://docs.particle.io/reference/cloud-apis/api/
+
+END
