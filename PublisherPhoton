@@ -1,0 +1,60 @@
+// ============================================================
+//  PUBLISHER - Publisher Photon- name it this way or give it your name
+//  Publishes "exp/led" with "on" or "off".
+//    - Press the button on D2 to toggle the state, or
+//    - if no button is wired, it toggles automatically every 5 s.
+//  The account A webhook relays every exp/... event to Subscriber photons.
+//
+//  Wiring (optional): pushbutton between D2 and GND
+// ============================================================
+
+SerialLogHandler logHandler;
+
+const int BUTTON_PIN = D2;
+const int LED_PIN    = D7;                 // onboard LED mirrors the state
+
+const bool AUTO_MODE = true;               // set false to use only the button
+const unsigned long AUTO_INTERVAL_MS = 10000;
+
+bool ledOn = false;
+unsigned long lastAuto = 0;
+unsigned long lastPublish = 0;
+int lastReading = HIGH;
+int stableState = HIGH;
+unsigned long lastDebounce = 0;
+
+void publishState() {
+    if (!Particle.connected()) return;
+    if (millis() - lastPublish < 1000) return;      // Particle limit: ~1/sec
+
+    ledOn = !ledOn;
+    digitalWrite(LED_PIN, ledOn ? HIGH : LOW);
+
+    const char *state = ledOn ? "on" : "off";
+    bool ok = Particle.publish("exp/led", state);
+    lastPublish = millis();
+    Log.info("Published exp/led = %s (%s)", state, ok ? "ok" : "FAILED");
+}
+
+void setup() {
+    pinMode(BUTTON_PIN, INPUT_PULLUP);
+    pinMode(LED_PIN, OUTPUT);
+    Log.info("Publisher 02 ready");
+}
+
+void loop() {
+    // Button with debounce
+    int reading = digitalRead(BUTTON_PIN);
+    if (reading != lastReading) lastDebounce = millis();
+    if (millis() - lastDebounce > 50 && reading != stableState) {
+        stableState = reading;
+        if (stableState == LOW) publishState();      // pressed
+    }
+    lastReading = reading;
+
+    // Automatic toggle (for testing without a button)
+    if (AUTO_MODE && millis() - lastAuto >= AUTO_INTERVAL_MS) {
+        lastAuto = millis();
+        publishState();
+    }
+}
