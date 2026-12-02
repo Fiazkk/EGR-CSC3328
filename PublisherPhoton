@@ -39,7 +39,7 @@ void publishState() {
 void setup() {
     pinMode(BUTTON_PIN, INPUT_PULLUP);
     pinMode(LED_PIN, OUTPUT);
-    Log.info("Publisher 02 ready");
+    Log.info("Publisher Photonxx ready");
 }
 
 void loop() {
