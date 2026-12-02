@@ -1,0 +1,38 @@
+// ============================================================
+//  SUBSCRIBER - SubscriberPhoton
+//  Receives "exp/led" (relayed from Publisher Photon by the webhook)
+//  and turns the LED on or off to match.
+//
+//  Optional: external LED + 220 ohm resistor from D6 to GND
+// ============================================================
+
+SerialLogHandler logHandler;
+
+const int LED_PIN     = D7;     // onboard blue LED
+const int EXT_LED_PIN = D6;     // optional external LED
+
+unsigned long received = 0;
+
+void eventHandler(const char *event, const char *data) {
+    received++;
+    Log.info("[#%lu] %s = %s", received, event, data ? data : "(null)");
+
+    if (strcmp(event, "exp/led") == 0 && data) {
+        bool on = (strcmp(data, "on") == 0);
+        digitalWrite(LED_PIN, on ? HIGH : LOW);
+        digitalWrite(EXT_LED_PIN, on ? HIGH : LOW);
+        Log.info("LED turned %s", on ? "ON" : "OFF");
+    }
+}
+
+void setup() {
+    pinMode(LED_PIN, OUTPUT);
+    pinMode(EXT_LED_PIN, OUTPUT);
+
+    Particle.subscribe("exp/", eventHandler);    // all events starting with exp/
+    Log.info("Subscriber Your photonxx ready, waiting for exp/led");
+}
+
+void loop() {
+    // Nothing to do here; eventHandler() runs when an event arrives
+}
